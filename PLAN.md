@@ -4,6 +4,49 @@
 
 The goal is to create test coverage for the **Fortran 2018 standard** (ISO/IEC 1539-1:2018), the latest version available in the Fortran Standards MCP server. The plan focuses on **subclause-level granularity** with emphasis on **advanced features**.
 
+## Framework Overview
+
+This test suite uses a YAML-driven framework for testing Fortran compilers. Each test case is a directory containing:
+
+- **config.yml** - The test configuration (required)
+- **Source files** - One or more `.f90` Fortran files
+- **Other files** - Any additional files the test needs (data files, etc.)
+
+Test directories are organized by category under `tests/`:
+- `tests/basic/` - Core language elements
+- `tests/conformance/` - Standard compliance
+- `tests/control/` - Execution control
+- `tests/io/` - Input/output
+- `tests/intrinsics/` - Intrinsic procedures
+- `tests/interop/` - C interoperability
+
+### Running Tests
+
+```bash
+# Run all tests with gfortran (default)
+python run_tests.py
+
+# Run with a specific compiler
+python run_tests.py -c ifx
+python run_tests.py -c flang
+python run_tests.py -c nagfor
+
+# Verbose output (increase for more detail: -v, -vv, -vvv, -vvvv)
+python run_tests.py -v
+```
+
+### Aggregating Results
+
+```bash
+# Compare multiple compilers
+python aggregate_results.py results/gfortran results/intel --format markdown
+
+# Group by feature
+python aggregate_results.py results/gfortran --group-by feature
+```
+
+See the [README.md](README.md) for complete documentation on the framework and `config.yml` options.
+
 ## Standard Structure (Fortran 2018)
 
 The standard is organized into **19 clauses** covering 8 conceptual areas:
@@ -113,42 +156,67 @@ Based on the emphasis on advanced features, prioritize:
 
 ## Implementation Strategy
 
+The implementation is organized into phases, with each phase targeting specific test directories and complexity levels.
+
 ### Phase 1: Foundation (Weeks 1-2)
+**Target:** `tests/basic/`, `tests/control/`
+
 - Complete basic type tests (integer, real, complex, character, logical)
 - Expression and operator tests
-- Control structure tests (IF, DO, CASE)
+- Control structure tests (IF, DO, CASE, WHERE, FORALL)
+- Lexical elements and source form (free/fixed form, continuation)
 
 ### Phase 2: Advanced Data (Weeks 3-4)
+**Target:** `tests/basic/`, `tests/conformance/`
+
 - Derived types and type parameters
-- Array features (sections, dynamic allocation)
-- Pointer features
+- Array features (sections, dynamic allocation, pointers)
+- Variable attributes (PARAMETER, TARGET, POINTER, ALLOCATABLE, VALUE)
 
 ### Phase 3: Program Structure (Weeks 5-6)
+**Target:** `tests/conformance/`
+
 - Module and submodule tests
 - Interface blocks
 - Scoping and association
+- Program unit structure (clauses 14-15)
 
 ### Phase 4: Special Features (Weeks 7-8)
-- Coarray tests
-- C interoperability
-- Intrinsic procedures
+**Target:** `tests/control/`, `tests/conformance/`, `tests/intrinsics/`, `tests/interop/`
+
+- Coarray tests (clauses 5.4.7, 11.6, 18)
+- C interoperability (clause 18)
+- Intrinsic procedures:
+  - Inquiry functions (ARRAY_SIZE, LBOUND, UBOUND, etc.)
+  - Elemental functions (SIN, COS, EXP, etc.)
+  - Transformational (RESHAPE, TRANSPOSE, SUM, etc.)
+  - Atomic/collective (ATOMIC_DEFINE, ATOMIC_REF, etc.)
 
 ### Phase 5: I/O Comprehensive (Weeks 9-10)
-- File operations
-- Formatting
+**Target:** `tests/io/`
+
+- File operations (OPEN, CLOSE, INQUIRE, REWIND, BACKSPACE)
+- Data transfer (READ, WRITE, PRINT statements)
+- Format specifications and edit descriptors
+- List-directed I/O
 - Namelists
 
 ## Tools for Test Creation
 
-1. **Fortran Standards MCP** - Use `mcp__fortran-standards__search` and `mcp__fortran-standards__get_passage` to:
+1. **Existing Tests as References**
+
+   Look at existing test cases for patterns:
+   - `tests/basic/arguments/config.yml` - Tests command-line arguments
+   - `tests/io/file_connection/config.yml` - Tests file I/O with output file verification
+   - `tests/io/read_statement/` - Various READ statement tests
+   - `tests/io/write_list_directed/` - List-directed WRITE tests
+
+   Each test directory contains a `config.yml` and one or more source files.
+
+2. **Fortran Standards MCP** - Use `mcp__fortran-standards__search` and `mcp__fortran-standards__get_passage` to:
    - Retrieve exact syntax rules (e.g., `R732 type-param-def-stmt`)
    - Find examples in the standard
    - Verify constraint requirements
-
-2. **Existing Tests** - Reference `tests/basic/arguments/config.yml` as a template for:
-   - YAML configuration structure
-   - Expected behavior definitions
-   - File organization
 
 ## Using the MCP Tools
 
@@ -167,6 +235,34 @@ mcp__fortran-standards__search(
 
 # Get a specific passage by chunk_id
 mcp__fortran-standards__get_passage(chunk_id="Fortran 2018 Standard_p98_f9e3c832")
+```
+
+### Practical MCP Usage Examples
+
+**Example 1: Finding syntax rules for a feature**
+```python
+# Search for type bound procedure syntax
+mcp__fortran-standards__search(
+    query="type bound procedure syntax R1704",
+    version_year="2018",
+    top_k=5
+)
+```
+
+**Example 2: Verifying a constraint**
+```python
+# Get the full text of a constraint to understand its scope
+mcp__fortran-standards__get_passage(chunk_id="Fortran 2018 Standard_11_5_7_2_1_4a2b3c4d")
+```
+
+**Example 3: Finding examples**
+```python
+# Search for examples of coarray usage
+mcp__fortran-standards__search(
+    query="coarray example image_index",
+    version_year="2018",
+    top_k=5
+)
 ```
 
 ## Detailed Process for Creating a Test Case
@@ -290,28 +386,90 @@ When populating the `features` array, use consistent naming with existing tests:
 
 ### Step 6: Verify with Multiple Compilers
 
-After constructing the test case, run it with all available compilers:
+After constructing the test case, run it with multiple compilers:
 
 ```bash
-# Run with all compilers
+# Run with gfortran
 python run_tests.py -c gfortran
+
+# Run with ifx (Intel Fortran)
 python run_tests.py -c ifx
+
+# Run with flang (LLVM)
 python run_tests.py -c flang
+
+# Run with nagfor (NAG Fortran)
 python run_tests.py -c nagfor
 ```
 
 **Interpretation:**
 - **All compilers pass**: Test case is well-formulated and portable
-- **All compilers fail**: Test case likely misunderstands the standard
-- **Some pass, some fail**: Expected - compilers have different feature support levels
+- **All compilers fail**: Test case likely misunderstands the Fortran standard requirement
+- **Some pass, some fail**: Expected - compilers have different feature support levels and bugs
+
+**Important:** A test that fails on all compilers is not necessarily "wrong" - it may be testing a feature that no compiler fully implements. However, if compilers fail in consistent ways, the test case likely misinterprets the standard.
 
 ### Common Pitfalls to Avoid
 
-1. **Assuming early revision based on primary feature**: Always check ALL features used
+1. **Assuming early revision based on primary feature**: Always check ALL features used in the test case
 2. **Missing implied requirements**: e.g., using `ALLOCATABLE` with `ALLOCATE` implicitly requires F2003+
 3. **Overlooking specifier requirements**: Some specifiers in statements were added in later revisions
-4. **Not checking compiler support**: Use MCP to verify a feature exists, then verify compilers support it
-5. **Inconsistent feature naming**: Use existing lowercase-hyphenated names like `"list-directed"` instead of creating new variations
+4. **Inconsistent feature naming**: Use existing lowercase-hyphenated names like `"list-directed"` instead of creating new variations
+5. **Ignoring the framework's expected behavior options**: Use `compile_only`, `exit_code`, `stdout`, `stderr`, `output_files` appropriately rather than writing custom verification code
+
+## Anatomy of a Good Test Case
+
+A test case should be:
+- **Small and focused** - Test a single feature, constraint, or syntax element
+- **Self-contained** - All required files are in the test directory
+- **Framework-managed** - Use the framework's expected behavior options rather than custom verification
+
+### Test Case Structure
+
+```
+tests/
+└── <category>/           # basic, io, control, conformance, interop, intrinsics
+    └── <test_name>/      # e.g., array_reference
+        ├── config.yml    # Required configuration file
+        ├── source.f90    # Fortran source files (one or more)
+        └── data.txt      # Any other required files
+```
+
+### config.yml Requirements
+
+Minimal required content:
+```yaml
+description: "A brief description of what this test checks"
+requires_revision: "Fortran 2003"
+feature_sections: ["13.7"]
+source_files: ["source.f90"]
+expected:
+  compile: true
+  normal_termination: true
+```
+
+Use additional options as needed:
+- `features` - Array of language features being tested
+- `other_files` - Additional files needed by the test
+- `command_line_arguments` - Command-line arguments for the executable
+- `standard_input` - Standard input for the program
+- `environment_variables` - Environment variables for execution
+- `num_images` - Number of images for coarray Fortran
+- `compile_only` - Don't run the executable after compiling
+- `compiler_error` - Regex patterns for expected compiler errors
+- `stdout`, `stderr`, `either_output` - Output pattern matching
+- `output_files` - File content verification
+
+### When to Use This Approach
+
+**Use this framework when:**
+- Testing specific Fortran features against the standard
+- Comparing compiler behavior across multiple compilers
+- Validating constraint violations or syntax errors
+
+**Consider alternatives when:**
+- Testing compiler-specific extensions (use `uses_extension: true`)
+- Testing optional features (use `uses_optional_feature: true`)
 
 ## Notes on Test Organization
 
