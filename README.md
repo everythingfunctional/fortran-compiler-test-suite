@@ -35,7 +35,7 @@ options:
 Results are stored in `results/<compiler>/` by default (e.g., `results/gfortran/`).
 Use `aggregate_results.py` to generate summary tables across compilers.
 
-Note that the detailed information for each test case is saved in its output folder in a file named `outcome.txt`.
+Note that the detailed information for each test case is saved in its output folder in a file named `outcome.yml`.
 A summary of the outcome will be reported to the screen,
 and passing the `-v` option will add increasing levels of detailed output about each test case to the screen output.
 
